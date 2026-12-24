@@ -373,32 +373,49 @@ async function loadHandDetector() {
         return;
     }
 
-    const mediapipe = await import(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/vision_bundle.mjs"
-    );
+    statusText.textContent =
+        "❄️ Подключаем распознавание рук...";
 
-    const vision = await mediapipe.FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304/wasm"
-    );
+    try {
 
-    handDetector =
-        await mediapipe.HandLandmarker.createFromOptions(
-            vision,
-            {
-                baseOptions: {
-                    modelAssetPath:
-                        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-
-                    delegate: "CPU"
-                },
-
-                runningMode: "VIDEO",
-
-                numHands: 2
-            }
+        const mediapipe = await import(
+            "https://unpkg.com/@mediapipe/tasks-vision@0.10.15/vision_bundle.mjs"
         );
 
+        const vision =
+            await mediapipe.FilesetResolver.forVisionTasks(
+                "https://unpkg.com/@mediapipe/tasks-vision@0.10.15/wasm"
+            );
+
+        handDetector =
+            await mediapipe.HandLandmarker.createFromOptions(
+                vision,
+                {
+                    baseOptions: {
+                        modelAssetPath:
+                            "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+
+                        delegate: "CPU"
+                    },
+
+                    runningMode: "VIDEO",
+
+                    numHands: 2
+                }
+            );
+
+        statusText.textContent =
+            "✅ Распознавание рук загружено!";
+
+    } catch (error) {
+
+        console.error("MediaPipe:", error);
+
+        throw error;
+
+    }
 }
+
 
 
 // ============================
