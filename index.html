@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Snow AR | Камера</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; font-family: system-ui, Arial, sans-serif; background: linear-gradient(160deg, #071b38, #174b75); color: white; display: flex; justify-content: center; padding: 22px 14px; }
+    main { width: min(100%, 540px); text-align: center; }
+    h1 { margin: 10px 0 6px; font-size: 2rem; }
+    p { color: #d8edff; line-height: 1.5; }
+    .camera { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #061325; border: 2px solid #8bdeff; border-radius: 22px; overflow: hidden; margin: 22px 0 16px; }
+    video { width: 100%; height: 100%; object-fit: cover; display: block; }
+    video.mirror { transform: scaleX(-1); }
+    .badge { position: absolute; top: 12px; left: 12px; background: rgba(0,0,0,.65); border-radius: 20px; padding: 7px 12px; font-size: .85rem; }
+    .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button { border: 0; border-radius: 13px; padding: 13px 10px; font-size: 1rem; font-weight: 700; cursor: pointer; background: #a7edff; color: #06243e; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    #start { grid-column: 1 / -1; background: #fff; }
+    #status { min-height: 2.5em; }
+    small { color: #c7e2f4; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>❄️ Snow AR</h1>
+    <p>Магия начинается с камеры! Включи её, чтобы увидеть себя.</p>
+    <div class="camera">
+      <video id="video" autoplay muted playsinline aria-label="Изображение с камеры"></video>
+      <div class="badge" id="badge">● Камера выключена</div>
+    </div>
+    <div class="buttons">
+      <button id="start" type="button">📷 Включить камеру</button>
+      <button id="switch" type="button" disabled>🔄 Сменить камеру</button>
+      <button id="stop" type="button" disabled>⏹ Выключить</button>
+    </div>
+    <p id="status" role="status" aria-live="polite">Камера ещё не включена.</p>
+    <small>🔒 Видео отображается только у тебя. Оно не записывается и не отправляется администратору.</small>
+  </main>
+  <script>
+    const video = document.getElementById('video');
+    const startBtn = document.getElementById('start');
+    const switchBtn = document.getElementById('switch');
+    const stopBtn = document.getElementById('stop');
+    const badge = document.getElementById('badge');
+    const status = document.getElementById('status');
+    let stream = null;
+    let facing = 'user';
+    let busy = false;
+
+    function updateControls() {
+      startBtn.disabled = busy || !!stream;
+      switchBtn.disabled = busy || !stream;
+      stopBtn.disabled = busy || !stream;
+      badge.textContent = stream ? '● Камера включена' : '● Камера выключена';
+    }
+    function stopCamera() {
+      if (stream) stream.getTracks().forEach(track => track.stop());
+      stream = null;
+      video.srcObject = null;
+      updateControls();
+    }
+    async function startCamera() {
+      if (busy) return;
+      busy = true;
+      stopCamera();
+      updateControls();
+      status.textContent = 'Запрашиваем доступ к камере…';
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error('Камера недоступна: открой страницу через HTTPS или localhost.');
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false });
+        video.srcObject = stream;
+        video.classList.toggle('mirror', facing === 'user');
+        await video.play();
+        status.textContent = 'Камера работает! ❄️';
+      } catch (error) {
+        stopCamera();
+        status.textContent = error.name === 'NotAllowedError' ? 'Доступ к камере не разрешён. Проверь разрешения браузера.' : error.name === 'NotFoundError' ? 'Камера не найдена.' : 'Не удалось включить камеру: ' + error.message;
+      } finally {
+        busy = false;
+        updateControls();
+      }
+    }
+    startBtn.addEventListener('click', startCamera);
+    switchBtn.addEventListener('click', () => { facing = facing === 'user' ? 'environment' : 'user'; startCamera(); });
+    stopBtn.addEventListener('click', () => { stopCamera(); status.textContent = 'Камера выключена.'; });
+    window.addEventListener('pagehide', stopCamera);
+    updateControls();
+  </script>
+</body>
+</html>
