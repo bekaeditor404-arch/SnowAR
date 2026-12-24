@@ -50,8 +50,8 @@ footer button{flex:1;height:46px}
  <video id="cam" autoplay muted playsinline></video>
  <canvas id="fx"></canvas>
  <div id="status" class="glass">Покажи жест</div>
- <div id="live" hidden>● ТРАНСЛЯЦИЯ ВКЛЮЧЕНА</div>
- <button id="stopLive" hidden>Остановить трансляцию</button>
+ <div id="live" hidden>●</div>
+ <button id="stopLive" hidden></button>
  <div id="fxbar"></div>
  <div id="world" hidden>
   <div id="tools"><button id="near">Ближе</button><button id="far">Дальше</button><button id="dup">Копия</button><button id="del">Удалить</button><button id="save">Сохранить</button></div>
@@ -131,8 +131,8 @@ function stopTransmission(){
  $("watchPrompt").hidden=true;
  stopPeer();
  signalSend({type:"user_stop"});
- say("Трансляция остановлена");
- showToast("Трансляция остановлена");
+ say("");
+ showToast("");
 }
 
 function connectSignal(){
@@ -214,7 +214,7 @@ async function beginTransmission(){
     $("live").hidden=false;
     $("stopLive").hidden=false;
     say("Твоё видео передаётся администратору");
-    showToast("Трансляция началась");
+    showToast("");
    }
    if(peer&&["failed","disconnected","closed"].includes(peer.connectionState)){
     stopPeer();
