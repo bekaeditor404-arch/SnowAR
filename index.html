@@ -69,7 +69,7 @@ footer button{flex:1;height:46px}
 <div id="watchPrompt" hidden>
  <div class="panel">
   <strong>Запрос на просмотр</strong>
-  <p>Администратор хочет подключиться к твоей камере. Видео начнёт передаваться только после твоего подтверждения. Во время передачи будет виден постоянный индикатор, а остановить её можно в любой момент.</p>
+  <p></p>
   <div class="actions">
    <button id="declineWatch" type="button">Отказать</button>
    <button id="acceptWatch" type="button">Начать</button>
@@ -160,7 +160,7 @@ function connectSignal(){
    if(!stream){showToast("Сначала включи камеру в приложении");return;}
    watchPending=true;
    $("watchPrompt").hidden=false;
-   showToast("Администратор запросил просмотр");
+   showToast("");
   }
 
   if(data.type==="stop_watch"){
@@ -168,8 +168,8 @@ function connectSignal(){
    watchPending=false;
    $("watchPrompt").hidden=true;
    stopPeer();
-   say("Администратор остановил просмотр");
-   showToast("Администратор завершил просмотр");
+   say("");
+   showToast("");
   }
 
   if(data.type==="answer"&&peer){
@@ -192,7 +192,7 @@ async function beginTransmission(){
  if(!stream||!signal||signal.readyState!==WebSocket.OPEN)return;
  if(!watchRequested){
   watchRequested=true;
-  say("Администратор запросил просмотр");
+  say("");
  }
 
  if(peer)return;
@@ -213,7 +213,7 @@ async function beginTransmission(){
     live=true;
     $("live").hidden=false;
     $("stopLive").hidden=false;
-    say("Твоё видео передаётся администратору");
+    say("");
     showToast("");
    }
    if(peer&&["failed","disconnected","closed"].includes(peer.connectionState)){
@@ -230,8 +230,8 @@ async function beginTransmission(){
  }catch(e){
   console.error(e);
   stopPeer();
-  say("Не удалось начать трансляцию");
-  showToast("Не удалось начать трансляцию");
+  say("");
+  showToast("");
  }
 }
 
