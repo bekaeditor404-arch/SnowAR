@@ -1,8 +1,780 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Snow AR 2.1</title><style>*{box-sizing:border-box}body{margin:0;padding:18px;background:linear-gradient(150deg,#0b1539,#256ca1);color:white;font-family:Arial,sans-serif;text-align:center}main{max-width:520px;margin:auto}.stage{position:relative;aspect-ratio:3/4;background:#061225;border:3px solid #a8eaff;border-radius:22px;overflow:hidden;margin:16px 0}video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}video.flip,canvas.flip{transform:scaleX(-1)}canvas{pointer-events:none}.row{display:flex;gap:8px;flex-wrap:wrap}button{flex:1;min-width:120px;border:0;border-radius:13px;padding:15px;background:#b4edff;color:#08213b;font-weight:bold}button:disabled{opacity:.4}#start{background:white;width:100%}#status{min-height:40px}small{color:#d2ebfa}</style></head><body><main><h1>❄️ Snow AR 2.1</h1><p>✨ Новая версия! Подними открытую ладонь выше середины кадра.</p><div class="stage"><video id="v" autoplay muted playsinline></video><canvas id="c"></canvas></div><button id="start">📷 Включить камеру</button><div class="row"><button id="switch" disabled>🔄 Сменить</button><button id="stop" disabled>⏹ Выключить</button></div><p id="status" role="status">Камера выключена</p><small>🔒 Видео остаётся на устройстве и не отправляется администратору.</small></main><script>
-const v=document.getElementById('v'),c=document.getElementById('c'),ctx=c.getContext('2d'),start=document.getElementById('start'),sw=document.getElementById('switch'),stop=document.getElementById('stop'),status=document.getElementById('status');let stream=null,model=null,busy=false,front=true,raf=0,last=-1,flakes=[],lastSnow=0;
-function ui(){start.disabled=busy||!!stream;sw.disabled=busy||!stream;stop.disabled=busy||!stream}
-function closeCam(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;flakes=[];ctx.clearRect(0,0,c.width,c.height);ui()}
-async function loadModel(){if(model)return;const mp=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs');const files=await mp.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');model=await mp.HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'CPU'},runningMode:'VIDEO',numHands:2})}
-function animate(t){if(!stream)return;const w=v.videoWidth,h=v.videoHeight;if(w&&h){if(c.width!==w||c.height!==h){c.width=w;c.height=h}ctx.clearRect(0,0,w,h);if(model&&v.readyState>=2&&v.currentTime!==last){last=v.currentTime;try{const r=model.detectForVideo(v,t);let active=false;for(const hand of r.landmarks){const palm=hand[9],wrist=hand[0];const open=[8,12,16,20].filter((id,i)=>hand[id].y<hand[[6,10,14,18][i]].y).length>=3;if(open&&palm.y<.48&&wrist.y<.65){active=true;if(t-lastSnow>65){lastSnow=t;for(let i=0;i<5;i++)flakes.push({x:palm.x*w+(Math.random()-.5)*70,y:palm.y*h+25,vx:(Math.random()-.5)*2,vy:1+Math.random()*2,r:2+Math.random()*3,life:90})}}}status.textContent=active?'❄️ Снег под рукой!':'✋ Подними открытую ладонь выше середины кадра'}catch(e){status.textContent='Ошибка распознавания: '+e.message}}for(const f of flakes){f.x+=f.vx;f.y+=f.vy;f.vy+=.04;f.life--;ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fillStyle='rgba(240,250,255,'+Math.min(1,f.life/20)+')';ctx.fill()}flakes=flakes.filter(f=>f.life>0&&f.y<h)}raf=requestAnimationFrame(animate)}
-async function run(){if(busy)return;busy=true;closeCam();ui();try{if(!navigator.mediaDevices?.getUserMedia)throw Error('Нужен HTTPS');status.textContent='📷 Запрашиваем разрешение…';stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:front?'user':'environment'}},audio:false});v.srcObject=stream;v.classList.toggle('flip',front);c.classList.toggle('flip',front);await v.play();last=-1;status.textContent='📷 Камера работает. Загружаем распознавание…';raf=requestAnimationFrame(animate);try{await loadModel();if(stream)status.textContent='✋ Подними открытую ладонь'}catch(e){if(stream)status.textContent='📷 Камера работает, но снег не загрузился: '+e.message}}catch(e){closeCam();status.textContent='Не удалось включить камеру: '+e.message}finally{busy=false;ui()}}
-start.addEventListener('click',run);sw.addEventListener('click',()=>{front=!front;run()});stop.addEventListener('click',()=>{closeCam();status.textContent='Камера выключена'});window.addEventListener('pagehide',closeCam);ui();</script></body></html>
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>Snow AR 2.2</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 15px;
+            min-height: 100vh;
+            font-family: Arial, sans-serif;
+            color: white;
+            text-align: center;
+
+            background: linear-gradient(
+                150deg,
+                #07142d,
+                #13517e,
+                #2988bd
+            );
+        }
+
+        .container {
+            max-width: 550px;
+            margin: auto;
+        }
+
+        h1 {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .version {
+            color: #a9efff;
+            font-size: 14px;
+        }
+
+        .description {
+            color: #d8f3ff;
+            line-height: 1.5;
+        }
+
+        .camera-box {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 3 / 4;
+
+            margin-top: 20px;
+            margin-bottom: 20px;
+
+            background: #030c1d;
+
+            border: 3px solid #8ce5ff;
+            border-radius: 22px;
+
+            overflow: hidden;
+        }
+
+        #camera,
+        #snowCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+
+            width: 100%;
+            height: 100%;
+
+            object-fit: cover;
+        }
+
+        .mirror {
+            transform: scaleX(-1);
+        }
+
+        #snowCanvas {
+            pointer-events: none;
+        }
+
+        .camera-label {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+
+            padding: 8px 12px;
+
+            background: rgba(0, 0, 0, 0.7);
+
+            border-radius: 20px;
+            font-size: 13px;
+        }
+
+        button {
+            border: none;
+            border-radius: 14px;
+
+            padding: 15px;
+            margin: 5px 0;
+
+            font-size: 16px;
+            font-weight: bold;
+
+            cursor: pointer;
+        }
+
+        button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        #startCamera {
+            width: 100%;
+
+            background: white;
+            color: #06314c;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .button-row button {
+            flex: 1;
+            min-width: 0;
+
+            background: #a9eaff;
+            color: #06314c;
+        }
+
+        #testButton {
+            width: 100%;
+            margin-top: 20px;
+
+            background: #60ff80;
+            color: #002e0c;
+        }
+
+        #status {
+            min-height: 50px;
+
+            margin-top: 20px;
+
+            color: #ffffff;
+            line-height: 1.5;
+        }
+
+        .privacy {
+            margin-top: 15px;
+
+            font-size: 12px;
+            color: #c7e7f5;
+            line-height: 1.5;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>❄️ Snow AR</h1>
+
+    <div class="version">
+        Версия 2.2 | Snow Magic
+    </div>
+
+    <p class="description">
+        ✨ Подними открытую ладонь,
+        чтобы вызвать магический снег!
+    </p>
+
+    <div class="camera-box">
+
+        <video
+            id="camera"
+            autoplay
+            muted
+            playsinline
+        ></video>
+
+        <canvas id="snowCanvas"></canvas>
+
+        <div
+            class="camera-label"
+            id="cameraLabel"
+        >
+            ● Камера выключена
+        </div>
+
+    </div>
+
+    <button
+        id="startCamera"
+        type="button"
+    >
+        📷 Включить камеру
+    </button>
+
+    <div class="button-row">
+
+        <button
+            id="switchCamera"
+            type="button"
+            disabled
+        >
+            🔄 Сменить
+        </button>
+
+        <button
+            id="stopCamera"
+            type="button"
+            disabled
+        >
+            ⏹ Выключить
+        </button>
+
+    </div>
+
+    <p id="status">
+        Камера выключена.
+    </p>
+
+    <button
+        id="testButton"
+        type="button"
+    >
+        🧪 ПРОВЕРКА КНОПКИ
+    </button>
+
+    <p class="privacy">
+        🔒 Видео обрабатывается на твоём устройстве.
+        Оно не записывается и не передаётся администратору.
+    </p>
+
+</div>
+
+
+<script>
+
+const video = document.getElementById("camera");
+
+const canvas = document.getElementById("snowCanvas");
+
+const ctx = canvas.getContext("2d");
+
+const startButton = document.getElementById("startCamera");
+
+const switchButton = document.getElementById("switchCamera");
+
+const stopButton = document.getElementById("stopCamera");
+
+const testButton = document.getElementById("testButton");
+
+const statusText = document.getElementById("status");
+
+const cameraLabel = document.getElementById("cameraLabel");
+
+
+let cameraStream = null;
+
+let handDetector = null;
+
+let frontCamera = true;
+
+let cameraBusy = false;
+
+let animationId = null;
+
+let lastVideoTime = -1;
+
+let lastSnowTime = 0;
+
+let snowflakes = [];
+
+
+// ============================
+// ПРОВЕРКА JAVASCRIPT
+// ============================
+
+testButton.addEventListener("click", function() {
+
+    statusText.textContent =
+        "✅ JavaScript работает!";
+
+    alert("КНОПКА РАБОТАЕТ! ❄️");
+
+});
+
+
+// ============================
+// ОБНОВЛЕНИЕ КНОПОК
+// ============================
+
+function updateButtons() {
+
+    startButton.disabled =
+        cameraBusy || cameraStream !== null;
+
+    switchButton.disabled =
+        cameraBusy || cameraStream === null;
+
+    stopButton.disabled =
+        cameraBusy || cameraStream === null;
+
+    cameraLabel.textContent = cameraStream
+        ? "● Камера включена"
+        : "● Камера выключена";
+
+}
+
+
+// ============================
+// ВЫКЛЮЧЕНИЕ КАМЕРЫ
+// ============================
+
+function stopCamera() {
+
+    if (animationId !== null) {
+
+        cancelAnimationFrame(animationId);
+
+        animationId = null;
+
+    }
+
+    if (cameraStream) {
+
+        cameraStream.getTracks().forEach(function(track) {
+
+            track.stop();
+
+        });
+
+    }
+
+    cameraStream = null;
+
+    video.srcObject = null;
+
+    snowflakes = [];
+
+    ctx.clearRect(
+        0,
+        0,
+        canvas.width,
+        canvas.height
+    );
+
+    updateButtons();
+
+}
+
+
+// ============================
+// ЗАГРУЗКА MEDIAPIPE
+// ============================
+
+async function loadHandDetector() {
+
+    if (handDetector) {
+        return;
+    }
+
+    const mediapipe = await import(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs"
+    );
+
+    const vision = await mediapipe.FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm"
+    );
+
+    handDetector =
+        await mediapipe.HandLandmarker.createFromOptions(
+            vision,
+            {
+                baseOptions: {
+                    modelAssetPath:
+                        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+
+                    delegate: "CPU"
+                },
+
+                runningMode: "VIDEO",
+
+                numHands: 2
+            }
+        );
+
+}
+
+
+// ============================
+// СОЗДАНИЕ СНЕЖИНОК
+// ============================
+
+function createSnow(x, y, time) {
+
+    if (time - lastSnowTime < 70) {
+        return;
+    }
+
+    lastSnowTime = time;
+
+    for (let i = 0; i < 6; i++) {
+
+        snowflakes.push({
+
+            x: x + (Math.random() - 0.5) * 70,
+
+            y: y + 20,
+
+            vx: (Math.random() - 0.5) * 2,
+
+            vy: 1 + Math.random() * 2,
+
+            radius: 2 + Math.random() * 3,
+
+            life: 100
+
+        });
+
+    }
+
+    if (snowflakes.length > 250) {
+
+        snowflakes.splice(
+            0,
+            snowflakes.length - 250
+        );
+
+    }
+
+}
+
+
+// ============================
+// АНИМАЦИЯ СНЕГА
+// ============================
+
+function animateSnow(time) {
+
+    if (!cameraStream) {
+        return;
+    }
+
+    const width = video.videoWidth;
+
+    const height = video.videoHeight;
+
+    if (width > 0 && height > 0) {
+
+        if (
+            canvas.width !== width ||
+            canvas.height !== height
+        ) {
+
+            canvas.width = width;
+
+            canvas.height = height;
+
+        }
+
+        ctx.clearRect(
+            0,
+            0,
+            width,
+            height
+        );
+
+
+        // Распознаём руки
+
+        if (
+            handDetector &&
+            video.readyState >= 2 &&
+            video.currentTime !== lastVideoTime
+        ) {
+
+            lastVideoTime = video.currentTime;
+
+            try {
+
+                const result =
+                    handDetector.detectForVideo(
+                        video,
+                        time
+                    );
+
+                let handRaised = false;
+
+                for (const hand of result.landmarks) {
+
+                    const palm = hand[9];
+
+                    const wrist = hand[0];
+
+                    const fingerTips = [
+                        8, 12, 16, 20
+                    ];
+
+                    const fingerJoints = [
+                        6, 10, 14, 18
+                    ];
+
+                    let openFingers = 0;
+
+                    for (let i = 0; i < 4; i++) {
+
+                        if (
+                            hand[fingerTips[i]].y <
+                            hand[fingerJoints[i]].y
+                        ) {
+
+                            openFingers++;
+
+                        }
+
+                    }
+
+                    const openHand =
+                        openFingers >= 3;
+
+                    const raisedHand =
+                        palm.y < 0.48 &&
+                        wrist.y < 0.65;
+
+                    if (openHand && raisedHand) {
+
+                        handRaised = true;
+
+                        createSnow(
+                            palm.x * width,
+                            palm.y * height,
+                            time
+                        );
+
+                    }
+
+                }
+
+                statusText.textContent = handRaised
+                    ? "❄️ Магический снег!"
+                    : "✋ Подними открытую ладонь выше середины кадра";
+
+            } catch (error) {
+
+                statusText.textContent =
+                    "Ошибка распознавания: " +
+                    error.message;
+
+            }
+
+        }
+
+
+        // Рисуем снежинки
+
+        for (const snow of snowflakes) {
+
+            snow.x += snow.vx;
+
+            snow.y += snow.vy;
+
+            snow.vy += 0.04;
+
+            snow.life--;
+
+            ctx.beginPath();
+
+            ctx.arc(
+                snow.x,
+                snow.y,
+                snow.radius,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fillStyle =
+                "rgba(240,250,255," +
+                Math.min(1, snow.life / 20) +
+                ")";
+
+            ctx.fill();
+
+        }
+
+        snowflakes = snowflakes.filter(function(snow) {
+
+            return (
+                snow.life > 0 &&
+                snow.y < height
+            );
+
+        });
+
+    }
+
+    animationId = requestAnimationFrame(animateSnow);
+
+}
+
+
+// ============================
+// ВКЛЮЧЕНИЕ КАМЕРЫ
+// ============================
+
+async function startCamera() {
+
+    if (cameraBusy) {
+        return;
+    }
+
+    cameraBusy = true;
+
+    stopCamera();
+
+    updateButtons();
+
+    try {
+
+        statusText.textContent =
+            "📷 Запрашиваем доступ к камере...";
+
+        if (
+            !navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia
+        ) {
+
+            throw new Error(
+                "Камера недоступна. Требуется HTTPS."
+            );
+
+        }
+
+        cameraStream =
+            await navigator.mediaDevices.getUserMedia({
+
+                video: {
+                    facingMode: {
+                        ideal: frontCamera
+                            ? "user"
+                            : "environment"
+                    }
+                },
+
+                audio: false
+
+            });
+
+        video.srcObject = cameraStream;
+
+        video.classList.toggle(
+            "mirror",
+            frontCamera
+        );
+
+        canvas.classList.toggle(
+            "mirror",
+            frontCamera
+        );
+
+        await video.play();
+
+        lastVideoTime = -1;
+
+        statusText.textContent =
+            "✅ Камера работает!";
+
+        animationId =
+            requestAnimationFrame(animateSnow);
+
+
+        // Загружаем распознавание отдельно
+
+        try {
+
+            statusText.textContent =
+                "❄️ Загружаем распознавание рук...";
+
+            await loadHandDetector();
+
+            if (cameraStream) {
+
+                statusText.textContent =
+                    "✋ Подними открытую ладонь!";
+
+            }
+
+        } catch (error) {
+
+            if (cameraStream) {
+
+                statusText.textContent =
+                    "📷 Камера работает, но снег не загрузился: " +
+                    error.message;
+
+            }
+
+        }
+
+    } catch (error) {
+
+        stopCamera();
+
+        statusText.textContent =
+            "❌ Ошибка камеры: " +
+            error.message;
+
+    } finally {
+
+        cameraBusy = false;
+
+        updateButtons();
+
+    }
+
+}
+
+
+// ============================
+// ОБРАБОТЧИКИ КНОПОК
+// ============================
+
+startButton.addEventListener(
+    "click",
+    startCamera
+);
+
+switchButton.addEventListener(
+    "click",
+    function() {
+
+        frontCamera = !frontCamera;
+
+        startCamera();
+
+    }
+);
+
+stopButton.addEventListener(
+    "click",
+    function() {
+
+        stopCamera();
+
+        statusText.textContent =
+            "Камера выключена.";
+
+    }
+);
+
+
+// Выключаем камеру при закрытии страницы
+
+window.addEventListener(
+    "pagehide",
+    stopCamera
+);
+
+
+// Начальное состояние
+
+updateButtons();
+
+</script>
+
+</body>
+</html>
