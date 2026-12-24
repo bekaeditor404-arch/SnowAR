@@ -3,30 +3,29 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Magic AR 6.0</title>
+<title>Aura AR</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{position:fixed;inset:0;overflow:hidden;background:#0d0b1f;color:#f4efff;font-family:system-ui,sans-serif;--c:#8fdcff}
-#stage{position:absolute;left:50%;top:calc(50% - 45px);transform:translate(-50%,-50%);border-radius:28px;
- overflow:hidden;box-shadow:0 0 0 2px var(--c),0 0 40px -8px var(--c)}
-video,canvas{position:absolute;inset:0;width:100%;height:100%}
+body{position:fixed;inset:0;overflow:hidden;color:#fff;font:13px -apple-system,system-ui,sans-serif;
+ background:radial-gradient(circle at 15% 90%,#2b4a7a,transparent 55%),radial-gradient(circle at 90% 5%,#5a3566,transparent 50%),#0a0c12}
+#stage{position:absolute;left:50%;top:8px;transform:translateX(-50%);border-radius:28px;overflow:hidden}
+video,canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .mirror{transform:scaleX(-1)}
-button{border:0;background:#1b1736d9;color:inherit;cursor:pointer}
-#status{position:absolute;top:12px;left:50%;transform:translateX(-50%);white-space:nowrap;
- font:italic 15px Georgia,serif;background:#0d0b1fcc;padding:7px 16px;border-radius:20px}
-.rail{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:4px}
-.rail button{width:46px;height:50px;font-size:22px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%)}
-.rail button.on{background:var(--c)}
-footer{position:absolute;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));
- display:grid;grid-template-columns:1fr 70px 1fr;gap:8px;align-items:center}
-footer button{height:46px;border-radius:14px;font-size:14px}
-footer button.on{color:var(--c);box-shadow:inset 0 -3px var(--c)}
-#shot{height:66px;width:66px;margin:auto;transform:rotate(45deg);border-radius:18px;background:var(--c);
- border:5px double #0d0b1f}
-.side{display:flex;gap:6px}.side button{flex:1}
-#start{position:absolute;inset:0;width:100%;background:radial-gradient(circle,#35257a,#0d0b1f 70%);
- font:italic 30px/1.8 Georgia,serif}
+.glass,button{background:rgba(30,34,46,.32);backdrop-filter:blur(14px) saturate(1.6);-webkit-backdrop-filter:blur(14px) saturate(1.6);
+ border:1px solid #ffffff38;box-shadow:inset 0 1px #ffffff30;color:#fff;border-radius:18px}
+#status{position:absolute;top:10px;left:50%;transform:translateX(-50%);padding:8px 16px;white-space:nowrap}
+#fxbar{position:absolute;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#fxbar button,#shapes button{padding:6px 0;font-size:10px}
+svg{width:22px;height:22px;display:block;margin:0 auto 2px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+button.on{background:#ffffffd9;color:#111}
+#world{position:absolute;left:8px;right:8px;bottom:8px}
+#tools,#shapes{display:flex;gap:6px;margin-top:6px}
+#tools button,#shapes button{flex:1;min-height:36px;font-size:11px}
+footer{position:absolute;left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:center}
+footer button{flex:1;height:46px}
+#shot{flex:0 0 62px;height:62px;border-radius:50%;background:#fff;border:5px solid #ffffff55;background-clip:padding-box}
+#start{position:absolute;inset:0;width:100%;font-size:22px;border-radius:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -34,246 +33,247 @@ footer button.on{color:var(--c);box-shadow:inset 0 -3px var(--c)}
 <div id="stage">
  <video id="cam" autoplay muted playsinline></video>
  <canvas id="fx"></canvas>
- <div id="status">Покажи ладонь ✋</div>
- <div class="rail" id="magic"></div>
- <div class="rail" id="shapes" hidden></div>
+ <div id="status" class="glass">Покажи жест</div>
+ <div id="fxbar"></div>
+ <div id="world" hidden>
+  <div id="tools"><button id="near">Ближе</button><button id="far">Дальше</button><button id="dup">Копия</button><button id="del">Удалить</button><button id="save">Сохранить</button></div>
+  <div id="shapes"></div>
+ </div>
 </div>
 <footer>
- <div class="side"><button id="tabMagic" class="on">Магия</button><button id="tab3d">3D мир</button></div>
+ <button id="tabMagic" class="on">Эффекты</button><button id="tab3d">3D</button>
  <button id="shot" aria-label="Фото"></button>
- <div class="side"><button id="flip">🔄</button><button id="clear">🧹</button></div>
+ <button id="flip">Камера</button><button id="clear">Очистить</button>
 </footer>
-<button id="start">✨ Открыть портал<br><small>нажми, чтобы включить камеру</small></button>
+<button id="start">Включить камеру</button>
 <script>
 const $=id=>document.getElementById(id),video=$("cam"),canvas=$("fx"),ctx=canvas.getContext("2d");
 window.Telegram?.WebApp?.expand();
-let W=300,H=400,stream,front=true,mode="magic",parts=[],hand=null,two=false,last=0,lastSent=0,busy=false;
-let worker,ready=false,pending=false,loaded=false,seen="",count=0,pose="",charge=0,wait=0,fx,shape=0;
-const rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0],say=t=>$("status").textContent=t;
+let W=300,H=400,stream,front=true,mode="magic",hands=[],parts=[],trail=[],last=0,sent=0,busy=false;
+let worker,ready=false,pending=false,wait=0,active="";
+const rnd=(a,b)=>a+Math.random()*(b-a),say=t=>$("status").textContent=t;
+const icon=d=>`<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
 
-/* ---------- эффекты ---------- */
-function sprite(v){
- const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");
- if(v[0]==="#"){const r=g.createRadialGradient(32,32,0,32,32,32);
-  r.addColorStop(0,"#fff");r.addColorStop(.25,v);r.addColorStop(1,v+"00");g.fillStyle=r;g.fillRect(0,0,64,64);}
- else{g.font="50px serif";g.textAlign="center";g.textBaseline="middle";g.fillText(v,32,35);}
- return c;
+/* ----- эффекты: жест, название, подсказка, значок ----- */
+const FX=[
+["Open_Palm","Снег","Раскрытая ладонь","M12 2v20M3 7l18 10M21 7L3 17M9 4l3 3 3-3M9 20l3-3 3 3"],
+["Closed_Fist","Пламя","Кулак","M12 2c1 5 7 7 7 13a7 7 0 01-14 0c0-4 3-5 3-8 3 2 4 4 4 6 2-3 1-8 0-11z"],
+["Pointing_Up","Молния","Указательный вверх","M13 2L4 14h7l-1 8 10-13h-7z"],
+["Victory","Сердца","Два пальца","M12 21S3 15 3 8.5A4.5 4.5 0 0112 6a4.5 4.5 0 019 2.500C21 15 12 21 12 21z"],
+["Thumb_Up","Салют","Большой вверх","M12 2v5M12 17v5M2 12h5M17 12h5M5 5l3.5 3.500M15.500 15.500L19 19M19 5l-3.500 3.500M8.500 15.500L5 19"],
+["Thumb_Down","Дождь","Большой вниз","M7 3l-3 8M14 3l-3 8M21 3l-3 8M10 13l-3 8M17 13l-3 8"],
+["ILoveYou","Портал","Большой, указательный, мизинец","M12 3a9 9 0 109 9M12 7a5 5 0 105 5M12 11v2"],
+["pinch","Неон","Щипок","M3 18c4-12 7 4 11-6s5-6 7-7"]];
+FX.forEach(([g,name,hint,d])=>{const b=document.createElement("button");b.id=g;b.innerHTML=icon(d)+name;
+ b.onclick=()=>say(name+": "+hint.toLowerCase());$("fxbar").append(b);});
+
+function glow(color){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d"),
+ r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,"#fff");r.addColorStop(.25,color);r.addColorStop(1,color+"00");
+ g.fillStyle=r;g.fillRect(0,0,64,64);return c;}
+const G={snow:glow("#dcefff"),fire:glow("#ff6a00"),gold:glow("#ffc94a"),pink:glow("#ff3d7f"),blue:glow("#4aa8ff")};
+const heart=document.createElement("canvas");heart.width=heart.height=64;
+{const g=heart.getContext("2d");g.shadowColor="#ff2d6f";g.shadowBlur=10;g.fillStyle="#ff4d86";
+ g.fill(new Path2D("M32 54S9 39 9 23C9 9 26 7 32 19C38 7 55 9 55 23C55 39 32 54 32 54Z"));}
+function add(o){if(parts.length<220)parts.push({vx:0,vy:0,g:0,life:60,size:10,...o});}
+
+function emit(h,dt){
+ const{p,size}=h,[x,y]=p[9];
+ if(active==="Open_Palm"&&Math.random()<.9)add({x:rnd(0,W),y:-10,vy:rnd(1,2.4),img:G.snow,size:rnd(4,13),life:400,sway:rnd(0,6)});
+ if(active==="Closed_Fist")for(let i=0;i<3;i++)add({x:x+rnd(-.5,.5)*size,y,vx:rnd(-.4,.4),vy:rnd(-4,-2),img:i?G.fire:G.gold,size:rnd(.5,1)*size,life:rnd(18,34),shrink:true,add:true});
+ if(active==="Victory"&&Math.random()<.25)add({x:x+rnd(-1,1)*size,y:p[8][1],vy:rnd(-2.5,-1),img:heart,size:rnd(18,38),life:90,sway:rnd(0,6)});
+ if(active==="ILoveYou")for(let i=0;i<3;i++){const a=last/160+i*2.09;
+  add({x:x+Math.cos(a)*size*1.5,y:y+Math.sin(a)*size*1.5,vx:-Math.sin(a)*2,vy:Math.cos(a)*2,img:i?G.blue:G.pink,size:16,life:28,add:true});}
+ if(active==="Thumb_Down"){for(let i=0;i<4;i++)add({x:rnd(0,W),y:-20,vy:rnd(13,18),life:60,rain:true});}
+ if(active==="Thumb_Up"&&(wait-=dt)<=0){wait=22;const cx=rnd(.15,.85)*W,cy=rnd(.1,.45)*H,img=[G.gold,G.pink,G.blue][Math.random()*3|0];
+  for(let i=0;i<36;i++){const a=i/36*6.283,s=rnd(3,5);add({x:cx,y:cy,vx:Math.cos(a)*s,vy:Math.sin(a)*s,g:.07,img,size:11,life:rnd(35,55),add:true});}}
+ if(active==="pinch"){const t=p[8];trail.push({x:(t[0]+p[4][0])/2,y:(t[1]+p[4][1])/2,life:160});}
+ if(active==="Pointing_Up"){const[tx,ty]=p[8];
+  for(const[c,w]of[["#4aa8ff88",10],["#fff",2]]){ctx.beginPath();ctx.moveTo(tx+rnd(-60,60),0);
+   for(let i=1;i<9;i++)ctx.lineTo(tx+rnd(-20,20)*(1-i/9),ty*i/9);ctx.lineTo(tx,ty);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();}
+  add({x:tx,y:ty,vx:rnd(-4,4),vy:rnd(-4,4),img:G.blue,size:12,life:18,add:true});}
 }
-const FX=[["❄️","#8fdcff",["❄️","#bfeaff"],.06],["❤️","#ff5c8a",["❤️","💖"],-.04],
-["🔥","#ff8a2a",["#ff3b00","#ffb000"],-.18],["⚡","#7d9cff",["#4d7cff","#b9e4ff"],0],
-["⭐","#ffd84a",["⭐","✨"],.1],["🌸","#ff9ccb",["🌸","#ffb7d5"],.05],
-["🫧","#6ff5e1",["🫧"],-.05],["🦋","#b58cff",["🦋","#b58cff"],-.02]]
-.map(([icon,color,list,g])=>({icon,color,g,img:list.map(sprite)}));
-
-function rail(id,icons,choose){
- icons.forEach(icon=>{const b=document.createElement("button");b.textContent=icon;
-  b.onclick=()=>{for(const x of $(id).children)x.classList.toggle("on",x===b);choose(icon);};$(id).append(b);});
- $(id).firstChild.click();
+function drawFx(dt){
+ for(const q of parts){
+  q.life-=dt;q.vy+=q.g*dt;if(q.sway!=null){q.sway+=.04*dt;q.x+=Math.sin(q.sway)*.6*dt;}
+  q.x+=q.vx*dt;q.y+=q.vy*dt;ctx.globalAlpha=Math.max(0,Math.min(1,q.life/20));
+  ctx.globalCompositeOperation=q.add?"lighter":"source-over";
+  if(q.rain){ctx.fillStyle="#bfdcffaa";ctx.fillRect(q.x,q.y,1.5,18);
+   if(q.y>H-8){q.life=0;add({x:q.x,y:H-4,vx:rnd(-2,2),vy:rnd(-3,-1),g:.2,img:G.blue,size:5,life:15});}continue;}
+  const s=q.shrink?q.size*Math.min(1,q.life/25):q.size;ctx.drawImage(q.img,q.x-s/2,q.y-s/2,s,s);
+ }
+ ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.lineCap="round";
+ for(let i=1;i<trail.length;i++){const a=trail[i-1],b=trail[i];if(Math.hypot(a.x-b.x,a.y-b.y)>60)continue;
+  ctx.globalAlpha=Math.max(0,Math.min(1,b.life/30));
+  for(const[c,w]of[["#c04dff77",12],["#fff",3]]){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=c;ctx.lineWidth=w;ctx.stroke();}}
+ ctx.globalAlpha=1;trail=trail.filter(t=>(t.life-=dt)>0).slice(-90);
+ parts=parts.filter(q=>q.life>0&&q.y<H+30&&q.y>-40);
 }
-rail("magic",FX.map(f=>f.icon),i=>{fx=FX.find(f=>f.icon===i);parts=[];document.body.style.setProperty("--c",fx.color);});
 
-function add(x,y,vx,vy,size,life,g=fx.g){
- if(parts.length>=170)parts.shift();
- parts.push({x,y,vx,vy,size,life,g,img:pick(fx.img)});
-}
-function burst(x,y,n){for(let i=0;i<n;i++){const a=rnd(0,6.28),s=rnd(3,11);
- add(x,y,Math.cos(a)*s,Math.sin(a)*s,rnd(14,40),rnd(30,65));}navigator.vibrate?.(50);}
-
-/* ---------- 3D мир ---------- */
-const V=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
-const gem=[[1,0,0],[0,1,0],[-1,0,0],[0,-1,0],[0,0,1.6],[0,0,-1.6]];
-const SHAPES={
- "🧊":{v:V,f:[[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]],h:195},
- "💎":{v:gem,f:[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[0,1,5],[1,2,5],[2,3,5],[3,0,5]],h:285},
- "🔺":{v:[...V.slice(0,4),[0,0,1.4]],f:[[0,1,2,3],[0,1,4],[1,2,4],[2,3,4],[3,0,4]],h:40},
- "🎄":{v:[[-1,-1,-1],[1,-1,-1],[0,1,-1],[0,0,.6],[-.7,-.7,0],[.7,-.7,0],[0,.7,0],[0,0,1.6]],
-  f:[[0,1,3],[1,2,3],[2,0,3],[4,5,7],[5,6,7],[6,4,7]],h:135}
-};
-let world=[];try{world=JSON.parse(localStorage.getItem("world"))||[]}catch(e){}
-const save=()=>{try{localStorage.setItem("world",JSON.stringify(world))}catch(e){}};
-rail("shapes",Object.keys(SHAPES),i=>shape=i);
-
-let R,held=null,absolute=false,hasSensor=false;
-function orient(a,b,g){
- const d=Math.PI/180,cX=Math.cos(b*d),sX=Math.sin(b*d),cY=Math.cos(g*d),sY=Math.sin(g*d),cZ=Math.cos(a*d),sZ=Math.sin(a*d);
- R=[[cZ*cY-sZ*sX*sY,-cX*sZ,cY*sZ*sX+cZ*sY],[cY*sZ+cZ*sX*sY,cZ*cX,sZ*sY-cZ*cY*sX],[-cX*sY,sX,cX*cY]];
-}
+/* ----- 3D ----- */
+const cube=[[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+const ball=[],ballF=[];for(let j=0;j<=4;j++)for(let i=0;i<8;i++){const t=j*Math.PI/4,a=i*Math.PI/4;
+ ball.push([1.2*Math.sin(t)*Math.cos(a),1.2*Math.sin(t)*Math.sin(a),1.2*Math.cos(t)]);
+ if(j<4)ballF.push([j*8+i,j*8+(i+1)%8,(j+1)*8+(i+1)%8,(j+1)*8+i]);}
+const SHAPES=[
+["Куб",cube,[[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]],205,"M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"],
+["Кристалл",[[1,0,0],[0,1,0],[-1,0,0],[0,-1,0],[0,0,1.6],[0,0,-1.6]],[[0,1,4],[1,2,4],[2,3,4],[3,0,4],[0,1,5],[1,2,5],[2,3,5],[3,0,5]],270,"M12 2l7 10-7 10-7-10zM5 12h14"],
+["Пирамида",[...cube.slice(0,4),[0,0,1.4]],[[0,1,2,3],[0,1,4],[1,2,4],[2,3,4],[3,0,4]],38,"M12 3l10 16H2zM12 3l3 16"],
+["Сфера",ball,ballF,165,"M12 3a9 9 0 110 18 9 9 0 110-18M3 12c4 4 14 4 18 0"]];
+let shape=0,world=[],sel=null,grab=null,R;
+try{world=(JSON.parse(localStorage.getItem("aura"))||[])}catch(e){}
+SHAPES.forEach((s,i)=>{const b=document.createElement("button");b.innerHTML=icon(s[4])+s[0];
+ b.onclick=()=>{shape=i;sel=null;for(const x of $("shapes").children)x.classList.toggle("on",x===b);say("Нажми на свободное место");};$("shapes").append(b);});
+$("shapes").firstChild.classList.add("on");
+function orient(a,b,g){const d=Math.PI/180,cX=Math.cos(b*d),sX=Math.sin(b*d),cY=Math.cos(g*d),sY=Math.sin(g*d),cZ=Math.cos(a*d),sZ=Math.sin(a*d);
+ R=[[cZ*cY-sZ*sX*sY,-cX*sZ,cY*sZ*sX+cZ*sY],[cY*sZ+cZ*sX*sY,cZ*cX,sZ*sY-cZ*cY*sX],[-cX*sY,sX,cX*cY]];}
 orient(0,90,0);
-function onTurn(e){
- if(e.alpha==null)return;
- if(e.type==="deviceorientationabsolute")absolute=true;else if(absolute)return;
- hasSensor=true;orient(e.alpha,e.beta,e.gamma);
-}
-addEventListener("deviceorientationabsolute",onTurn);addEventListener("deviceorientation",onTurn);
-
-const focal=()=>H*.8;
-function toWorld(x,y){
- const v=[x-W/2,H/2-y,-focal()],n=Math.hypot(...v);
- return R.map(r=>(r[0]*v[0]+r[1]*v[1]+r[2]*v[2])/n*6);
-}
-const toView=w=>[0,1,2].map(i=>R[0][i]*w[0]+R[1][i]*w[1]+R[2][i]*w[2]);
-const project=v=>[W/2+focal()*v[0]/-v[2],H/2-focal()*v[1]/-v[2]];
-function place(x,y){world.push({p:toWorld(x,y),s:shape});if(world.length>30)world.shift();save();}
-function drawWorld(now){
- const c=Math.cos(now/1500),s=Math.sin(now/1500),faces=[];
+let absolute=false;
+function turn(e){if(e.alpha==null)return;if(e.type==="deviceorientationabsolute")absolute=true;else if(absolute)return;orient(e.alpha,e.beta,e.gamma);}
+addEventListener("deviceorientationabsolute",turn);addEventListener("deviceorientation",turn);
+const view=w=>[0,1,2].map(i=>R[0][i]*w[0]+R[1][i]*w[1]+R[2][i]*w[2]);
+const proj=v=>[W/2+H*.8*v[0]/-v[2],H/2-H*.8*v[1]/-v[2]];
+function toWorld(x,y,dist){const v=[x-W/2,H/2-y,-H*.8],n=Math.hypot(...v);return R.map(r=>(r[0]*v[0]+r[1]*v[1]+r[2]*v[2])/n*dist);}
+const hit=(x,y)=>world.find(o=>{const v=view(o.p);if(v[2]>-1)return false;const s=proj(v);return Math.hypot(s[0]-x,s[1]-y)<Math.max(40,H*.5*o.k/-v[2]);});
+const scale=(o,k)=>o.k=Math.max(.2,Math.min(2.5,k));
+const spin=(o,dx,dy)=>{o.a+=dx*.012;o.b+=dy*.012;};
+const depth=(o,d)=>{const r=Math.hypot(...o.p),n=Math.max(2.5,Math.min(20,d));o.p=o.p.map(v=>v*n/r);};
+function drawWorld(){
+ const faces=[];
  for(const o of world){
-  const sh=SHAPES[o.s];if(!sh||toView(o.p)[2]>-1)continue;
-  const pts=sh.v.map(([x,y,z])=>toView([o.p[0]+(x*c-y*s)*.55,o.p[1]+(x*s+y*c)*.55,o.p[2]+z*.55]));
-  if(pts.some(p=>p[2]>-.5))continue;
-  for(const f of sh.f){const q=f.map(i=>pts[i]);faces.push({q,z:q.reduce((a,p)=>a+p[2],0)/q.length,h:sh.h});}
+  if(view(o.p)[2]>-1)continue;
+  const[,vs,fs,hue]=SHAPES[o.s],ca=Math.cos(o.a),sa=Math.sin(o.a),cb=Math.cos(o.b),sb=Math.sin(o.b);
+  const pts=vs.map(([x,y,z])=>{const y2=y*cb-z*sb,z2=y*sb+z*cb;
+   return view([o.p[0]+(x*ca-y2*sa)*o.k,o.p[1]+(x*sa+y2*ca)*o.k,o.p[2]+z2*o.k]);});
+  if(pts.some(v=>v[2]>-.5))continue;
+  for(const f of fs){const q=f.map(i=>pts[i]);faces.push({q,o,hue,z:q.reduce((a,v)=>a+v[2],0)/q.length});}
  }
  faces.sort((a,b)=>a.z-b.z);
- for(const{q,h}of faces){
-  const u=q[1].map((v,i)=>v-q[0][i]),w=q[2].map((v,i)=>v-q[0][i]);
-  const n=[u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]];
-  const light=Math.abs(n[0]*.3+n[1]*.6+n[2]*.7)/(Math.hypot(...n)||1);
-  ctx.beginPath();q.forEach(p=>ctx.lineTo(...project(p)));ctx.closePath();
-  ctx.fillStyle=`hsla(${h},90%,${30+light*45}%,.85)`;ctx.fill();
-  ctx.strokeStyle="#fff9";ctx.lineWidth=1;ctx.stroke();
+ for(const{q,o,hue,z}of faces){
+  ctx.beginPath();for(const v of q)ctx.lineTo(...proj(v));ctx.closePath();
+  const light=45+Math.max(-20,Math.min(30,(q[0][2]-z)*40/o.k+(q[0][1]-q[2][1])*12));
+  ctx.fillStyle=`hsla(${hue},70%,${light}%,.75)`;ctx.fill();
+  ctx.strokeStyle=o===sel?"#fff":"#ffffff55";ctx.lineWidth=o===sel?2:1;ctx.stroke();
  }
 }
-canvas.onclick=e=>{if(mode!=="3d")return;const r=canvas.getBoundingClientRect();place(e.clientX-r.left,e.clientY-r.top);};
+const BONES=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+function skeleton(h){ctx.strokeStyle="#7fe7ffcc";ctx.lineWidth=2;
+ for(const chain of BONES){ctx.beginPath();for(const i of chain)ctx.lineTo(...h.p[i]);ctx.stroke();}
+ ctx.fillStyle="#fff";for(const[x,y]of h.p)ctx.fillRect(x-3,y-3,6,6);}
 
-/* ---------- руки: отдельный поток ---------- */
+/* пальцем: двигать, вращать, двумя пальцами менять размер */
+const touches=new Map();let start,moved,onObject;
+const at=e=>{const r=canvas.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top];};
+canvas.onpointerdown=e=>{if(mode!=="3d")return;canvas.setPointerCapture(e.pointerId);const p=at(e);touches.set(e.pointerId,p);
+ if(touches.size===1){start=p;moved=false;onObject=hit(...p);if(onObject)sel=onObject;}else moved=true;};
+canvas.onpointermove=e=>{const old=touches.get(e.pointerId);if(!old)return;const p=at(e);
+ const other=[...touches].find(t=>t[0]!==e.pointerId)?.[1];touches.set(e.pointerId,p);
+ if(Math.hypot(p[0]-start[0],p[1]-start[1])>8)moved=true;
+ if(!sel||!moved)return;
+ if(other)scale(sel,sel.k*Math.hypot(p[0]-other[0],p[1]-other[1])/(Math.hypot(old[0]-other[0],old[1]-other[1])||1));
+ else if(onObject)sel.p=toWorld(...p,Math.hypot(...sel.p));
+ else spin(sel,p[0]-old[0],p[1]-old[1]);};
+canvas.onpointerup=canvas.onpointercancel=e=>{if(!touches.delete(e.pointerId)||moved||e.type!=="pointerup")return;
+ if(onObject)return say("Объект выбран");
+ if(sel){sel=null;return say("Выбор снят");}
+ world.push(sel={p:toWorld(...at(e),6),s:shape,k:.6,a:.5,b:0});if(world.length>20)world.shift();};
+
+/* рукой: щипок двигает, кулак вращает, два щипка меняют размер */
+function hands3d(){
+ const h=hands[0];if(!h)return grab=null;
+ const c=h.p[9],two=hands[1]?.pose==="pinch"&&h.pose==="pinch";
+ const pt=h.pose==="pinch"?h.p[8]:c,type=two?"scale":h.pose;
+ const dist=two?Math.hypot(pt[0]-hands[1].p[8][0],pt[1]-hands[1].p[8][1]):0;
+ if(!grab||grab.type!==type){
+  if(type==="pinch")sel=hit(...pt)||sel;
+  grab={type,pt,dist,size:h.size,k:sel?.k,d:sel&&Math.hypot(...sel.p),ok:type!=="pinch"||!!hit(...pt)};return;
+ }
+ if(!sel||!grab.ok)return;
+ if(type==="scale")scale(sel,grab.k*dist/(grab.dist||1));
+ else if(type==="pinch"){sel.p=toWorld(...pt,Math.hypot(...sel.p));depth(sel,grab.d*grab.size/h.size);}
+ else if(type==="Closed_Fist"){spin(sel,(pt[0]-grab.pt[0])*1.5,(pt[1]-grab.pt[1])*1.5);grab.pt=pt;}
+}
+
+/* ----- распознавание в отдельном потоке ----- */
 function workerCode(){
  let rec;
  onmessage=async e=>{
-  if(e.data.init){
-   try{
-    const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.15";
-    const mp=await import(base+"/vision_bundle.mjs");
-    const files=await mp.FilesetResolver.forVisionTasks(base+"/wasm");
+  if(!e.data.img){
+   try{const base="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.15";
+    const mp=await import(base+"/vision_bundle.mjs"),files=await mp.FilesetResolver.forVisionTasks(base+"/wasm");
     const make=delegate=>mp.GestureRecognizer.createFromOptions(files,{runningMode:"VIDEO",numHands:2,
      baseOptions:{delegate,modelAssetPath:"https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task"}});
-    rec=await make("GPU").catch(()=>make("CPU"));
-    postMessage({ready:true});
-   }catch(err){postMessage({error:String(err)});}
+    rec=await make("GPU").catch(()=>make("CPU"));postMessage({ready:true});
+   }catch(err){postMessage({error:true});}
    return;
   }
-  try{
-   const r=rec.recognizeForVideo(e.data.img,performance.now());
-   postMessage({hands:r.landmarks,names:r.gestures.map(g=>g[0].categoryName)});
-  }catch(err){postMessage({hands:[],names:[]});}
+  try{const r=rec.recognizeForVideo(e.data.img,performance.now());
+   postMessage({lm:r.landmarks,names:r.gestures.map(g=>g[0].categoryName)});
+  }catch(err){postMessage({lm:[],names:[]});}
   e.data.img.close();
  };
 }
 function startWorker(){
  worker=new Worker(URL.createObjectURL(new Blob(["("+workerCode+")()"],{type:"text/javascript"})));
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;say("Покажи ладонь ✋");}
-  else if(data.error){say("Модель не загрузилась, открой заново");console.error(data.error);}
-  else{pending=false;onHands(data);}
+  if(data.ready){ready=true;return say("Покажи жест");}
+  if(data.error)return say("Модель не загрузилась, открой заново");
+  pending=false;
+  hands=data.lm.map((lm,i)=>{const p=lm.map(q=>[(front?1-q.x:q.x)*W,q.y*H]);
+   const d=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]),size=d(0,9);
+   return{p,size,pose:d(4,8)<size*.3&&d(8,0)>size*1.2?"pinch":data.names[i]};});
+  const pose=hands[0]?.pose||"",stable=pose===startWorker.prev;startWorker.prev=pose;
+  if(mode==="3d")return hands3d();
+  if(!stable)return;
+  if(pose!==active){active=pose;wait=0;const f=FX.find(f=>f[0]===pose);say(f?f[1]:"Покажи жест");
+   for(const b of $("fxbar").children)b.classList.toggle("on",b.id===pose);}
  };
- worker.postMessage({init:true});say("Загружаю магию…");
+ worker.postMessage({});say("Загрузка…");
 }
-const NAMES={Open_Palm:"✋ Поток",Closed_Fist:"✊ Заряд, теперь разожми",Victory:"✌️ Сердце",
- Pointing_Up:"☝️ Палочка",Thumb_Up:"👍 Фейерверк",ILoveYou:"🤟 Кольцо",pinch:"🤏 Рисую"};
-function onHands({hands,names}){
- two=hands.length>1&&names.every(n=>n==="Open_Palm");
- if(!hands.length){hand=null;pose="";held=null;return;}
- const p=hands[0].map(q=>({x:(front?1-q.x:q.x)*W,y:q.y*H}));
- const d=(a,b)=>Math.hypot(p[a].x-p[b].x,p[a].y-p[b].y),size=d(0,9);
- const now=d(4,8)<size*.3&&d(8,0)>size*1.2?"pinch":names[0];
- count=now===seen?count+1:1;seen=now;
- const q=p[now==="pinch"||now==="Pointing_Up"?8:9];
- hand={p,size,x:hand?hand.x:q.x,y:hand?hand.y:q.y,tx:q.x,ty:q.y};
- if(count<2||now===pose)return;
- if(now==="Open_Palm"&&charge>8)burst(q.x,q.y,40+charge);
- if(now==="Thumb_Up")for(let i=0;i<3;i++)burst(rnd(W*.15,W*.85),rnd(H*.1,H*.5),35);
- charge=0;held=null;pose=now;say(NAMES[now]||"🖐 Покажи жест");
- if(mode==="3d"&&now==="pinch"){
-  held=world.find(o=>{const v=toView(o.p);if(v[2]>-1)return false;const s=project(v);
-   return Math.hypot(s[0]-q.x,s[1]-q.y)<70;});
-  if(!held){place(q.x,q.y);held=world.at(-1);}
-  say("🤏 Держу объект");
- }
-}
-function ring(x,y,r,n){for(let i=0;i<n;i++){const a=i/n*6.283;add(x+Math.cos(a)*r,y+Math.sin(a)*r,Math.cos(a)*2,Math.sin(a)*2,24,35,0);}}
-function heart(x,y){for(let i=0;i<40;i++){const t=i/40*6.283,a=16*Math.sin(t)**3,
- b=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t));add(x+a*3,y+b*3,a*.18,b*.18,24,50,0);}}
-
 function frame(t){
  requestAnimationFrame(frame);
  const dt=Math.min((t-last)/16.7,2.5);last=t;
  if(!stream)return;
- if(ready&&!pending&&t-lastSent>60&&video.readyState>1){
-  pending=true;lastSent=t;
-  createImageBitmap(video,{resizeWidth:360}).then(img=>worker.postMessage({img},[img])).catch(()=>pending=false);
- }
- ctx.clearRect(0,0,W,H);wait-=dt;
- if(hand){const k=1-Math.pow(.6,dt);hand.x+=(hand.tx-hand.x)*k;hand.y+=(hand.ty-hand.y)*k;}
- if(mode==="3d"){
-  if(held&&hand){held.p=toWorld(hand.x,hand.y);save();}
-  drawWorld(t);return;
- }
- if(two)add(rnd(0,W),fx.g<0?H:0,rnd(-1,1),fx.g<0?-rnd(3,7):rnd(2,6),rnd(18,38),110);
- if(hand){
-  const{x,y,size,p}=hand;
-  if(pose==="Open_Palm"){const q=p[pick([4,8,12,16,20])];
-   for(let i=0;i<2;i++)add(q.x,q.y,rnd(-2,2),rnd(-3,0),rnd(18,38),rnd(30,55));}
-  if(pose==="Closed_Fist"){charge=Math.min(charge+dt,70);const s=size*.6+charge*1.5;
-   ctx.drawImage(fx.img.at(-1),x-s,y-s,s*2,s*2);}
-  if(pose==="pinch")add(x,y,0,0,30,100,0);
-  if(pose==="Pointing_Up")for(let i=0;i<2;i++)add(x,y,rnd(-3,3),rnd(-3,3),rnd(14,28),30);
-  if(pose==="Victory"&&wait<=0){heart(x,y-size);wait=50;}
-  if(pose==="ILoveYou"&&wait<=0){ring(x,y,size,30);wait=18;}
-  if(fx.icon==="⚡"&&pose==="Open_Palm"){ctx.beginPath();
-   for(const i of[4,8,12,16,20]){ctx.moveTo(p[0].x,p[0].y);
-    ctx.lineTo((p[0].x+p[i].x)/2+rnd(-20,20),(p[0].y+p[i].y)/2+rnd(-20,20));ctx.lineTo(p[i].x,p[i].y);}
-   ctx.strokeStyle="#cfe0ff";ctx.lineWidth=3;ctx.stroke();}
- }
- for(const q of parts){
-  q.life-=dt;q.vy+=q.g*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;
-  ctx.globalAlpha=Math.max(0,Math.min(1,q.life/20));
-  ctx.drawImage(q.img,q.x-q.size/2,q.y-q.size/2,q.size,q.size);
- }
- ctx.globalAlpha=1;parts=parts.filter(q=>q.life>0);
+ if(ready&&!pending&&t-sent>70&&video.readyState>1){pending=true;sent=t;
+  createImageBitmap(video,{resizeWidth:320}).then(img=>worker.postMessage({img},[img])).catch(()=>pending=false);}
+ ctx.clearRect(0,0,W,H);
+ if(mode==="3d"){drawWorld();hands.forEach(skeleton);return;}
+ if(hands[0])emit(hands[0],dt);
+ drawFx(dt);
 }
 requestAnimationFrame(frame);
 
-/* ---------- камера и кнопки ---------- */
-function fit(){
- if(!video.videoWidth)return;
- const ratio=video.videoWidth/video.videoHeight,maxW=innerWidth-12,maxH=innerHeight-110;
- W=Math.round(Math.min(maxW,maxH*ratio));H=Math.round(W/ratio);
- $("stage").style.cssText=`width:${W}px;height:${H}px`;canvas.width=W;canvas.height=H;
-}
+/* ----- камера и кнопки ----- */
+function fit(){if(!video.videoWidth)return;const r=video.videoWidth/video.videoHeight;
+ W=Math.round(Math.min(innerWidth-12,(innerHeight-90)*r));H=Math.round(W/r);
+ $("stage").style.width=W+"px";$("stage").style.height=H+"px";canvas.width=W;canvas.height=H;}
 addEventListener("resize",fit);video.onresize=fit;
-async function startCamera(){
+async function camera(){
  if(busy)return;busy=true;
- try{
-  stream?.getTracks().forEach(t=>t.stop());stream=null;hand=null;
-  stream=await navigator.mediaDevices.getUserMedia({audio:false,
-   video:{facingMode:front?"user":"environment",width:{ideal:640},height:{ideal:480}}});
-  video.srcObject=stream;video.classList.toggle("mirror",front);
-  await video.play();fit();$("start").hidden=true;
-  if(!loaded){loaded=true;startWorker();}
+ try{stream?.getTracks().forEach(t=>t.stop());stream=null;hands=[];
+  stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:front?"user":"environment",width:{ideal:640},height:{ideal:480}}});
+  video.srcObject=stream;video.classList.toggle("mirror",front);await video.play();fit();$("start").hidden=true;
+  if(!worker)startWorker();
  }catch(e){$("start").hidden=false;$("start").textContent="Разреши камеру и нажми ещё раз";}
  busy=false;
 }
-function setMode(m){
- mode=m;pose="";held=null;parts=[];
- $("magic").hidden=m!=="magic";$("shapes").hidden=m!=="3d";
+function setMode(m){mode=m;parts=[];trail=[];grab=null;active="";
+ $("fxbar").hidden=m!=="magic";$("world").hidden=m!=="3d";
  $("tabMagic").classList.toggle("on",m==="magic");$("tab3d").classList.toggle("on",m==="3d");
- if(m==="3d"){
-  window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{});
-  say("Нажми на экран, чтобы поставить объект");
-  setTimeout(()=>{if(!hasSensor)say("Нет датчика: объекты закреплены на экране");},2500);
-  if(front){front=false;startCamera();}
- }
-}
+ say(m==="3d"?"Нажми на экран, чтобы создать":"Покажи жест");
+ if(m==="3d"){window.DeviceOrientationEvent?.requestPermission?.().catch(()=>{});if(front){front=false;camera();}}}
 $("tabMagic").onclick=()=>setMode("magic");$("tab3d").onclick=()=>setMode("3d");
-$("start").onclick=startCamera;
-$("flip").onclick=()=>{if(!busy){front=!front;startCamera();}};
-$("clear").onclick=()=>{if(mode==="3d"){world.pop();save();say("Убрал последний объект");}else parts=[];};
-$("shot").onclick=()=>{
- if(!video.videoWidth)return;
- const c=document.createElement("canvas");c.width=W*2;c.height=H*2;const g=c.getContext("2d");
- g.save();if(front){g.translate(c.width,0);g.scale(-1,1);}g.drawImage(video,0,0,c.width,c.height);g.restore();
- g.drawImage(canvas,0,0,c.width,c.height);
- c.toBlob(b=>{const files=[new File([b],"magic.jpg",{type:"image/jpeg"})];
-  if(navigator.canShare?.({files}))navigator.share({files}).catch(()=>{});else say("Сделай скриншот 📱");},"image/jpeg");
-};
+$("start").onclick=camera;$("flip").onclick=()=>{if(!busy){front=!front;camera();}};
+$("clear").onclick=()=>{if(mode==="3d"){world=[];sel=null;say("Очищено. Чтобы запомнить это, нажми «Сохранить»");}else{parts=[];trail=[];}};
+$("near").onclick=()=>sel&&depth(sel,Math.hypot(...sel.p)*.8);
+$("far").onclick=()=>sel&&depth(sel,Math.hypot(...sel.p)*1.25);
+$("dup").onclick=()=>{if(!sel)return say("Сначала выбери объект");const[x,y,z]=sel.p;
+ world.push(sel={...sel,p:[x*.97-y*.25,x*.25+y*.97,z]});};
+$("del").onclick=()=>{world=world.filter(o=>o!==sel);sel=null;};
+$("save").onclick=()=>{try{localStorage.setItem("aura",JSON.stringify(world));say("Сохранено");}catch(e){say("Не удалось сохранить");}};
+$("shot").onclick=()=>{if(!video.videoWidth)return;const c=document.createElement("canvas");c.width=W*2;c.height=H*2;const g=c.getContext("2d");
+ g.save();if(front){g.translate(c.width,0);g.scale(-1,1);}g.drawImage(video,0,0,c.width,c.height);g.restore();g.drawImage(canvas,0,0,c.width,c.height);
+ c.toBlob(b=>{const files=[new File([b],"aura.jpg",{type:"image/jpeg"})];
+  if(navigator.canShare?.({files}))navigator.share({files}).catch(()=>{});else say("Сделай скриншот");},"image/jpeg");};
 </script>
 </body>
 </html>
